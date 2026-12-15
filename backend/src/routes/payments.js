@@ -3,15 +3,13 @@ const crypto = require('crypto');
 const { z } = require('zod');
 const { db, runTransaction, purgeExpiredHolds } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
+const bookingsRouter = require('./bookings');
 
 const router = express.Router();
 
 const PAYMENT_HMAC_SECRET = process.env.PAYMENT_HMAC_SECRET || 'premadasa_pay_hmac_secret';
 const TICKET_SIGNING_SECRET = process.env.TICKET_SIGNING_SECRET || 'seed-secret';
 
-/**
- * Standard Luhn algorithm for PCI card number validation.
- */
 function isValidLuhn(cardNumber) {
   const digits = cardNumber.replace(/\D/g, '');
   if (digits.length < 13 || digits.length > 19) return false;
@@ -62,9 +60,40 @@ function hashOtp(otp, salt) {
     .digest('hex');
 }
 
+function signIntentToken(payloadObj) {
+  const encoded = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', PAYMENT_HMAC_SECRET)
+    .update(encoded)
+    .digest('base64url')
+    .slice(0, 22);
+  return `pi_${encoded}.${sig}`;
+}
+
+function verifyIntentToken(token) {
+  if (!token || !token.startsWith('pi_')) return null;
+  const body = token.slice(3);
+  const dotIdx = body.lastIndexOf('.');
+  if (dotIdx === -1) return null;
+  const encoded = body.slice(0, dotIdx);
+  const sig = body.slice(dotIdx + 1);
+  const expected = crypto
+    .createHmac('sha256', PAYMENT_HMAC_SECRET)
+    .update(encoded)
+    .digest('base64url')
+    .slice(0, 22);
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
 const createIntentSchema = z.object({
   holdToken: z.string().min(8),
-  idempotencyKey: z.string().min(8).max(80),
+  idempotencyKey: z.string().min(8).max(320),
   paymentMethod: z.enum(['CARD', 'LANKA_QR']),
   cardholderName: z.string().trim().min(2).max(80).optional(),
   cardNumber: z.string().optional(),
@@ -91,7 +120,9 @@ router.post('/create-intent', requireAuth, (req, res) => {
 
     const { holdToken, idempotencyKey, paymentMethod, cardholderName, cardNumber, expiry, cvv } = parsed.data;
 
-    // Idempotency protection: return existing pending intent if retried with same key
+    // Ensure hold rows exist on this serverless instance
+    bookingsRouter.ensureHoldHydrated(holdToken, req.user);
+
     const existingIntent = db
       .prepare('SELECT * FROM payments WHERE idempotency_key = ? AND user_id = ?')
       .get(idempotencyKey, req.user.id);
@@ -135,7 +166,6 @@ router.post('/create-intent', requireAuth, (req, res) => {
       cardLast4 = 'QR01';
     }
 
-    // Fetch active held seats from SQL (authoritative server-side pricing)
     const heldSeats = db
       .prepare(`
         SELECT sh.match_id, s.id AS seat_id, s.price_delta_lkr,
@@ -163,10 +193,25 @@ router.post('/create-intent', requireAuth, (req, res) => {
     const serviceFeeLkr = Math.round(subtotalLkr * 0.05);
     const totalLkr = subtotalLkr + serviceFeeLkr;
 
-    const paymentIntentId = `pi_rps_${crypto.randomBytes(10).toString('hex')}`;
+    const intentNonce = crypto.randomBytes(6).toString('hex');
     const otpCode = String(crypto.randomInt(100000, 999999));
-    const otpHash = hashOtp(otpCode, paymentIntentId);
-    const hmacSignature = signPaymentPayload(`${paymentIntentId}:${req.user.id}:${matchId}:${totalLkr}`);
+    const otpHash = hashOtp(otpCode, intentNonce);
+
+    // Embed signed continuity metadata inside paymentIntentId so 3DS confirm works across any Vercel Lambda instance
+    const paymentIntentId = signIntentToken({
+      n: intentNonce,
+      ht: holdToken,
+      u: req.user.uuid,
+      m: matchId,
+      a: totalLkr,
+      pm: paymentMethod,
+      cb: cardBrand,
+      c4: cardLast4,
+      oh: otpHash,
+      e: Date.now() + 15 * 60 * 1000,
+    });
+
+    const hmacSignature = signPaymentPayload(`${paymentIntentId}:${req.user.uuid}:${matchId}:${totalLkr}`);
 
     db.prepare(`
       INSERT INTO payments (
@@ -201,7 +246,6 @@ router.post('/create-intent', requireAuth, (req, res) => {
       status: 'REQUIRES_3DS',
       requires3DS: true,
       hmacPrefix: hmacSignature.slice(0, 12),
-      // Sandbox OTP hint for testing (set DISABLE_SANDBOX_OTP=true when connecting live bank SMS)
       sandboxOtpCode: process.env.DISABLE_SANDBOX_OTP === 'true' ? undefined : otpCode,
     });
   } catch (err) {
@@ -222,12 +266,46 @@ router.post('/confirm', requireAuth, (req, res) => {
 
     const { paymentIntentId, otpCode } = parsed.data;
 
-    const payment = db
+    let payment = db
       .prepare('SELECT * FROM payments WHERE payment_intent_id = ? AND user_id = ?')
       .get(paymentIntentId, req.user.id);
 
+    const decodedIntent = verifyIntentToken(paymentIntentId);
+
+    // If running on Vercel serverless and confirm hit a different Lambda instance, hydrate payment & hold from verified signed token
+    if (!payment && decodedIntent && decodedIntent.u === req.user.uuid && decodedIntent.e > Date.now()) {
+      const hydratedHold = bookingsRouter.ensureHoldHydrated(decodedIntent.ht, req.user);
+      if (hydratedHold) {
+        const hmacSignature = signPaymentPayload(
+          `${paymentIntentId}:${req.user.uuid}:${decodedIntent.m}:${decodedIntent.a}`
+        );
+        db.prepare(`
+          INSERT OR IGNORE INTO payments (
+            payment_intent_id, idempotency_key, user_id, match_id, hold_token,
+            amount_lkr, currency, gateway, payment_method, card_brand, card_last4,
+            three_ds_status, otp_hash, status, hmac_signature
+          ) VALUES (?, ?, ?, ?, ?, ?, 'LKR', 'PREMADASA_PAY_3DS', ?, ?, ?, 'CHALLENGE_REQUIRED', ?, 'REQUIRES_3DS', ?)
+        `).run(
+          paymentIntentId,
+          `idem_hyd_${decodedIntent.n}`,
+          req.user.id,
+          decodedIntent.m,
+          decodedIntent.ht,
+          decodedIntent.a,
+          decodedIntent.pm,
+          decodedIntent.cb,
+          decodedIntent.c4,
+          decodedIntent.oh,
+          hmacSignature
+        );
+        payment = db
+          .prepare('SELECT * FROM payments WHERE payment_intent_id = ? AND user_id = ?')
+          .get(paymentIntentId, req.user.id);
+      }
+    }
+
     if (!payment) {
-      return res.status(404).json({ error: 'Payment session not found.' });
+      return res.status(404).json({ error: 'Payment session not found or expired.' });
     }
 
     if (payment.status === 'SUCCEEDED' && payment.booking_id) {
@@ -241,14 +319,15 @@ router.post('/confirm', requireAuth, (req, res) => {
 
     // Verify HMAC integrity
     const expectedHmac = signPaymentPayload(
-      `${payment.payment_intent_id}:${payment.user_id}:${payment.match_id}:${payment.amount_lkr}`
+      `${payment.payment_intent_id}:${req.user.uuid}:${payment.match_id}:${payment.amount_lkr}`
     );
     if (payment.hmac_signature !== expectedHmac) {
       return res.status(403).json({ error: 'Payment integrity signature mismatch.' });
     }
 
     // Constant-time OTP verification
-    const suppliedHash = hashOtp(otpCode, payment.payment_intent_id);
+    const otpSalt = decodedIntent?.n || payment.payment_intent_id;
+    const suppliedHash = hashOtp(otpCode, otpSalt);
     const matchesOtp = crypto.timingSafeEqual(
       Buffer.from(suppliedHash, 'hex'),
       Buffer.from(payment.otp_hash, 'hex')
@@ -261,13 +340,15 @@ router.post('/confirm', requireAuth, (req, res) => {
       });
     }
 
-    // Atomic SQL transaction: lock -> create booking -> allocate seats -> clear hold -> mark payment SUCCEEDED
+    // Ensure hold rows exist before final atomic SQL transaction
+    bookingsRouter.ensureHoldHydrated(payment.hold_token, req.user);
+
     const confirmedOrder = runTransaction(() => {
       purgeExpiredHolds();
 
       const heldSeats = db
         .prepare(`
-          SELECT sh.seat_id, s.seat_code, s.row_label, s.seat_number, s.price_delta_lkr,
+          SELECT sh.seat_id, s.seat_code, s.bay_label, s.row_label, s.seat_number, s.price_delta_lkr,
                  sec.code AS section_code, sec.display_number, sec.name AS section_name,
                  sec.stand_group, sec.base_price_lkr, sec.gate_entry,
                  m.code AS match_code, m.title AS match_title, m.subtitle AS match_subtitle,
@@ -322,6 +403,7 @@ router.post('/confirm', requireAuth, (req, res) => {
           ticketCode,
           pricePaidLkr: pricePaid,
           seatCode: s.seat_code,
+          bayLabel: s.bay_label,
           rowLabel: s.row_label,
           seatNumber: s.seat_number,
           sectionCode: s.section_code,
@@ -332,10 +414,8 @@ router.post('/confirm', requireAuth, (req, res) => {
         };
       });
 
-      // Clear temporary holds
       db.prepare('DELETE FROM seat_holds WHERE hold_token = ?').run(payment.hold_token);
 
-      // Mark payment SUCCEEDED
       db.prepare(`
         UPDATE payments
         SET booking_id = ?, three_ds_status = 'VERIFIED', status = 'SUCCEEDED', confirmed_at = datetime('now')

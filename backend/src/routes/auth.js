@@ -158,8 +158,12 @@ router.put('/profile', requireAuth, (req, res) => {
       .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE id = ?')
       .get(req.user.id);
 
+    const token = signAccessToken(updated);
+    setAuthCookie(res, token);
+
     return res.json({
       message: 'Profile updated successfully',
+      token,
       user: formatUser(updated),
     });
   } catch (err) {

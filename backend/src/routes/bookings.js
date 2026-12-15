@@ -6,6 +6,87 @@ const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
+const HOLD_SIGNING_SECRET =
+  process.env.PAYMENT_HMAC_SECRET || process.env.JWT_SECRET || 'premadasa_hold_hmac_secret';
+
+/**
+ * Create a cryptographically signed hold token so serverless instances can verify & hydrate
+ * active holds seamlessly even if subsequent checkout steps hit a different Lambda instance.
+ */
+function signHoldToken(payloadObj) {
+  const encoded = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', HOLD_SIGNING_SECRET)
+    .update(encoded)
+    .digest('base64url')
+    .slice(0, 22);
+  return `hold_${encoded}.${sig}`;
+}
+
+function verifyHoldToken(token) {
+  if (!token || !token.startsWith('hold_')) return null;
+  const body = token.slice(5);
+  const dotIdx = body.lastIndexOf('.');
+  if (dotIdx === -1) return null;
+  const encoded = body.slice(0, dotIdx);
+  const sig = body.slice(dotIdx + 1);
+  const expected = crypto
+    .createHmac('sha256', HOLD_SIGNING_SECRET)
+    .update(encoded)
+    .digest('base64url')
+    .slice(0, 22);
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ensures a valid signed holdToken has its seat_holds rows present in the current SQLite instance.
+ * Essential for Vercel serverless deployments where /tmp SQLite is per-instance.
+ */
+function ensureHoldHydrated(holdToken, user) {
+  purgeExpiredHolds();
+
+  const existingCount = db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM seat_holds WHERE hold_token = ? AND user_id = ? AND expires_at > datetime('now')`
+    )
+    .get(holdToken, user.id).c;
+
+  if (existingCount > 0) return true;
+
+  const decoded = verifyHoldToken(holdToken);
+  if (!decoded) return false;
+  if (decoded.u !== user.uuid) return false;
+  if (!decoded.e || decoded.e <= Date.now()) return false;
+  if (!Array.isArray(decoded.s) || decoded.s.length === 0) return false;
+
+  const expiresAtSql = new Date(decoded.e).toISOString().replace('T', ' ').slice(0, 19);
+
+  return runTransaction(() => {
+    const placeholders = decoded.s.map(() => '?').join(',');
+    const sold = db
+      .prepare(`SELECT seat_id FROM booking_seats WHERE match_id = ? AND seat_id IN (${placeholders})`)
+      .all(decoded.m, ...decoded.s);
+    if (sold.length > 0) return false;
+
+    db.prepare('DELETE FROM seat_holds WHERE match_id = ? AND user_id = ?').run(decoded.m, user.id);
+
+    const insertHold = db.prepare(`
+      INSERT OR REPLACE INTO seat_holds (hold_token, match_id, seat_id, user_id, expires_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    for (const seatId of decoded.s) {
+      insertHold.run(holdToken, decoded.m, seatId, user.id, expiresAtSql);
+    }
+    return true;
+  });
+}
+
 const holdSchema = z.object({
   matchId: z.number().int().positive(),
   seatIds: z.array(z.number().int().positive()).min(1, 'Select at least 1 seat').max(8, 'Maximum 8 seats per booking'),
@@ -29,19 +110,25 @@ router.post('/hold', requireAuth, (req, res) => {
       return res.status(404).json({ error: 'Match not found.' });
     }
 
-    const holdToken = `hold_${crypto.randomBytes(12).toString('hex')}`;
-    const expiresAtDate = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiresAtMs = Date.now() + 10 * 60 * 1000;
+    const expiresAtDate = new Date(expiresAtMs);
     const expiresAtSql = expiresAtDate.toISOString().replace('T', ' ').slice(0, 19);
+
+    const holdToken = signHoldToken({
+      m: matchId,
+      s: uniqueSeatIds,
+      u: req.user.uuid,
+      e: expiresAtMs,
+      n: crypto.randomBytes(4).toString('hex'),
+    });
 
     const result = runTransaction(() => {
       purgeExpiredHolds();
 
-      // Release any previous active holds by this user for this match
       db.prepare('DELETE FROM seat_holds WHERE match_id = ? AND user_id = ?').run(matchId, req.user.id);
 
       const placeholders = uniqueSeatIds.map(() => '?').join(',');
 
-      // Verify seats exist and get pricing
       const seats = db
         .prepare(`
           SELECT s.id, s.seat_code, s.bay_label, s.row_label, s.seat_number, s.price_delta_lkr,
@@ -59,7 +146,6 @@ router.post('/hold', requireAuth, (req, res) => {
         throw err;
       }
 
-      // Check if any seat is already booked
       const alreadyBooked = db
         .prepare(`
           SELECT s.seat_code FROM booking_seats bs
@@ -74,7 +160,6 @@ router.post('/hold', requireAuth, (req, res) => {
         throw err;
       }
 
-      // Check if held by another user
       const heldByOther = db
         .prepare(`
           SELECT s.seat_code FROM seat_holds sh
@@ -180,6 +265,7 @@ router.get('/my', requireAuth, (req, res) => {
         bs.ticket_code,
         bs.price_paid_lkr,
         s.seat_code,
+        s.bay_label,
         s.row_label,
         s.seat_number,
         sec.code AS section_code,
@@ -225,6 +311,7 @@ router.get('/my', requireAuth, (req, res) => {
         ticketCode: t.ticket_code,
         pricePaidLkr: t.price_paid_lkr,
         seatCode: t.seat_code,
+        bayLabel: t.bay_label,
         rowLabel: t.row_label,
         seatNumber: t.seat_number,
         sectionCode: t.section_code,
@@ -291,4 +378,5 @@ router.get('/verify/:bookingRef', (req, res) => {
   }
 });
 
+router.ensureHoldHydrated = ensureHoldHydrated;
 module.exports = router;

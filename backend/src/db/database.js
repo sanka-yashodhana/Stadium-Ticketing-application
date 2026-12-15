@@ -1,9 +1,12 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
-const dbPath = process.env.VERCEL
-  ? '/tmp/premadasa.sqlite'
+const dbPath = process.env.DB_PATH_OVERRIDE
+  ? process.env.DB_PATH_OVERRIDE
+  : process.env.VERCEL
+  ? path.join(os.tmpdir(), 'premadasa.sqlite')
   : path.resolve(__dirname, '../../', process.env.DB_PATH || './data/premadasa.sqlite');
 const dbDir = path.dirname(dbPath);
 

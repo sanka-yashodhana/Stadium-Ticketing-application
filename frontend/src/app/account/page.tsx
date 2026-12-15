@@ -45,7 +45,18 @@ export default function AccountPage() {
     setLoadingBookings(true);
     try {
       const data = await apiRequest<{ bookings: BookingRecord[] }>('/bookings/my');
-      setBookings(data.bookings);
+      const serverList = data.bookings || [];
+      let localList: BookingRecord[] = [];
+      if (user?.uuid && typeof window !== 'undefined') {
+        try {
+          localList = JSON.parse(window.localStorage.getItem(`premadasa_tickets_${user.uuid}`) || '[]');
+        } catch {
+          localList = [];
+        }
+      }
+      const seen = new Set(serverList.map((b) => b.bookingRef));
+      const merged = [...serverList, ...localList.filter((b) => !seen.has(b.bookingRef))];
+      setBookings(merged);
     } catch {
       setBookings([]);
     } finally {

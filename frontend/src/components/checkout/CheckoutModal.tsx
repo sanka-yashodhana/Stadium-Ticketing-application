@@ -110,7 +110,7 @@ export function CheckoutModal({
     setError(null);
     setSubmitting(true);
     try {
-      const idempotencyKey = `idem_${hold.holdToken}_${Date.now()}`;
+      const idempotencyKey = `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const res = await apiRequest<{
         paymentIntentId: string;
         cardBrand: string;
@@ -155,6 +155,16 @@ export function CheckoutModal({
       });
 
       setConfirmedBooking(res.booking);
+      if (user?.uuid && typeof window !== 'undefined') {
+        try {
+          const storageKey = `premadasa_tickets_${user.uuid}`;
+          const prev = JSON.parse(window.localStorage.getItem(storageKey) || '[]') as BookingRecord[];
+          const merged = [res.booking, ...prev.filter((b) => b.bookingRef !== res.booking.bookingRef)];
+          window.localStorage.setItem(storageKey, JSON.stringify(merged));
+        } catch {
+          // ignore storage errors
+        }
+      }
       setStep('confirmed');
       onBookingConfirmed(res.booking);
     } catch (err: unknown) {
@@ -399,7 +409,7 @@ export function CheckoutModal({
                 </span>
               </p>
               <p className="text-[11px] font-mono text-slate-500">
-                Intent ID: {paymentIntentId}
+                Intent Ref: {paymentIntentId ? `${paymentIntentId.slice(0, 24)}…` : ''}
               </p>
             </div>
 

@@ -10,6 +10,9 @@ function signAccessToken(user) {
       sub: user.id,
       uuid: user.uuid,
       email: user.email,
+      fullName: user.full_name,
+      phone: user.phone || '',
+      nicOrPassport: user.nic_or_passport || '',
       role: user.role,
     },
     JWT_SECRET,
@@ -33,7 +36,55 @@ function extractToken(req) {
 }
 
 /**
- * Requires a valid JWT access token. Attaches sanitized user object to req.user.
+ * Resolves a verified JWT payload to a SQL user row.
+ * Looks up by uuid/email first (stable across serverless cold starts), and on Vercel ephemeral
+ * SQLite (/tmp) automatically hydrates the cryptographically verified JWT user into SQL.
+ */
+function resolveOrHydrateUser(payload) {
+  let user = null;
+
+  if (payload.uuid) {
+    user = db
+      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE uuid = ?')
+      .get(payload.uuid);
+  }
+
+  if (!user && payload.email) {
+    user = db
+      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE email = ?')
+      .get(payload.email);
+  }
+
+  if (!user && payload.sub) {
+    user = db
+      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE id = ?')
+      .get(payload.sub);
+  }
+
+  // On Vercel serverless instances with per-instance /tmp SQLite, hydrate the verified JWT account cleanly
+  if (!user && process.env.VERCEL && payload.uuid && payload.email) {
+    db.prepare(`
+      INSERT OR IGNORE INTO users (uuid, full_name, email, phone, nic_or_passport, password_hash, role)
+      VALUES (?, ?, ?, ?, ?, '__JWT_VERIFIED_SERVERLESS__', ?)
+    `).run(
+      payload.uuid,
+      payload.fullName || payload.email.split('@')[0],
+      payload.email,
+      payload.phone || null,
+      payload.nicOrPassport || null,
+      payload.role === 'ADMIN' ? 'ADMIN' : 'USER'
+    );
+
+    user = db
+      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE uuid = ? OR email = ?')
+      .get(payload.uuid, payload.email);
+  }
+
+  return user;
+}
+
+/**
+ * Requires a valid JWT access token. Attaches sanitized SQL user row to req.user.
  */
 function requireAuth(req, res, next) {
   const token = extractToken(req);
@@ -50,9 +101,7 @@ function requireAuth(req, res, next) {
       audience: 'premadasa-ticketing-web',
     });
 
-    const user = db
-      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role, created_at FROM users WHERE id = ?')
-      .get(payload.sub);
+    const user = resolveOrHydrateUser(payload);
 
     if (!user) {
       return res.status(401).json({
@@ -72,7 +121,7 @@ function requireAuth(req, res, next) {
 }
 
 /**
- * Optionally attaches req.user if a valid JWT is present (for endpoints that show user's own holds).
+ * Optionally attaches req.user if a valid JWT is present.
  */
 function optionalAuth(req, res, next) {
   const token = extractToken(req);
@@ -86,10 +135,7 @@ function optionalAuth(req, res, next) {
       issuer: 'premadasa-stadium-api',
       audience: 'premadasa-ticketing-web',
     });
-    const user = db
-      .prepare('SELECT id, uuid, full_name, email, phone, nic_or_passport, role FROM users WHERE id = ?')
-      .get(payload.sub);
-    req.user = user || null;
+    req.user = resolveOrHydrateUser(payload) || null;
   } catch (_) {
     req.user = null;
   }
@@ -101,7 +147,7 @@ function setAuthCookie(res, token) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    maxAge: 24 * 60 * 60 * 1000,
     path: '/',
   });
 }
