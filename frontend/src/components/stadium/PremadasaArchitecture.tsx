@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { createCurvedTierGeometry, ovalPoint } from './stadiumMath';
 import {
   createCorrugatedRoofMaps,
-  createFloodlightGlowTexture,
   createPavilionFacadeMaps,
   createStadiumFacadeMaps,
 } from './pbrTextures';
@@ -70,7 +69,6 @@ export function PremadasaArchitecture({
   const roofMaps = useMemo(() => createCorrugatedRoofMaps(), []);
   const facadeMaps = useMemo(() => createStadiumFacadeMaps(), []);
   const pavilionMaps = useMemo(() => createPavilionFacadeMaps(), []);
-  const glowTex = useMemo(() => createFloodlightGlowTexture(), []);
 
   // Curved corrugated outer roofs
   const roofGeos = useMemo(
@@ -581,32 +579,6 @@ export function PremadasaArchitecture({
                   roughness={0.25}
                 />
               </mesh>
-              {/* Soft Optical Glow Halo + Volumetric Night Beam Cone aimed inside stadium */}
-              {isNight && (
-                <>
-                  <sprite position={[0, 0, 2.2]} scale={[22, 19, 1]}>
-                    <spriteMaterial
-                      map={glowTex}
-                      color="#fff4d2"
-                      transparent
-                      opacity={0.62}
-                      depthWrite={false}
-                      blending={THREE.AdditiveBlending}
-                    />
-                  </sprite>
-                  <mesh position={[0, 0, 22]} rotation={[Math.PI / 2, 0, 0]}>
-                    <coneGeometry args={[14, 42, 16, 1, true]} />
-                    <meshBasicMaterial
-                      color="#fff8d6"
-                      transparent
-                      opacity={0.055}
-                      side={THREE.DoubleSide}
-                      depthWrite={false}
-                      blending={THREE.AdditiveBlending}
-                    />
-                  </mesh>
-                </>
-              )}
               {/* Stadium Illumination shining into the oval */}
               <pointLight
                 position={[0, -3, 8]}
