@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
-import { Sky, Stars } from '@react-three/drei';
+import { Stars } from '@react-three/drei';
 import {
   CameraViewMode,
   LightingTheme,
@@ -65,10 +65,10 @@ export function StadiumCanvas({
         shadows="percentage"
         dpr={[1, 2]}
         camera={{
-          position: isMobile ? [28, 82, 134] : [22, 66, 110],
-          fov: isMobile ? 52 : 45,
+          position: isMobile ? [26, 74, 146] : [24, 62, 126],
+          fov: isMobile ? 54 : 47,
           near: 0.25,
-          far: 900,
+          far: 1200,
         }}
         gl={{
           antialias: true,
@@ -77,21 +77,12 @@ export function StadiumCanvas({
           toneMappingExposure: isNight ? 1.05 : 1.06,
         }}
       >
-        <color attach="background" args={[isNight ? '#060a14' : '#d8b796']} />
-        <fog attach="fog" args={[isNight ? '#060a14' : '#deb892', 195, 420]} />
+        <color attach="background" args={[isNight ? '#050810' : '#d69a66']} />
+        <fog attach="fog" args={[isNight ? '#070a12' : '#5e5344', 390, 680]} />
 
-        {/* Golden Sunset Sky (matching Image 2!) vs Deep Colombo Night Match Sky (Image 3!) */}
-        {isNight ? (
-          <Stars radius={260} depth={70} count={1200} factor={2.8} saturation={0.15} fade speed={0.4} />
-        ) : (
-          <Sky
-            distance={450000}
-            sunPosition={[-35, 14, -220]}
-            inclination={0.49}
-            azimuth={0.25}
-            rayleigh={2.8}
-            turbidity={8.8}
-          />
+        {/* Subtle Night Stars overhead (Photographic Colombo horizon cylinder provides full 360° skyline!) */}
+        {isNight && (
+          <Stars radius={250} depth={60} count={900} factor={2.4} saturation={0.1} fade speed={0.3} />
         )}
 
         {/* Balanced Photographic Sunlight / Night Floodlight Atmosphere (with clean under-roof seat bounce light) */}

@@ -16,8 +16,9 @@ interface CameraRigProps {
   resetCounter: number;
 }
 
-const AERIAL_CAMERA_POS = new THREE.Vector3(24, 68, 114);
-const AERIAL_TARGET = new THREE.Vector3(0, 4, -4);
+const AERIAL_CAMERA_POS = new THREE.Vector3(24, 62, 126);
+const AERIAL_MOBILE_POS = new THREE.Vector3(26, 74, 146);
+const AERIAL_TARGET = new THREE.Vector3(0, 7, -8);
 
 function easeInOutQuart(t: number): number {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
@@ -47,7 +48,8 @@ export function CameraRig({
   useEffect(() => {
     const controls = controlsRef.current;
     const persp = camera as THREE.PerspectiveCamera;
-    const mobileBaseFov = typeof window !== 'undefined' && window.innerWidth < 640 ? 52 : 45;
+    const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
+    const mobileBaseFov = isSmallScreen ? 54 : 47;
 
     startPos.current.copy(camera.position);
     if (controls) {
@@ -58,7 +60,7 @@ export function CameraRig({
     }
 
     if (viewMode === 'aerial') {
-      desiredPos.current.copy(AERIAL_CAMERA_POS);
+      desiredPos.current.copy(isSmallScreen ? AERIAL_MOBILE_POS : AERIAL_CAMERA_POS);
       desiredTarget.current.copy(AERIAL_TARGET);
       desiredFov.current = mobileBaseFov;
       duration.current = 1.0;
