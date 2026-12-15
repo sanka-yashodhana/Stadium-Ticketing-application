@@ -22,15 +22,15 @@ export function TicketPassCard({ booking, holderName }: TicketPassCardProps) {
   return (
     <div className="rounded-2xl overflow-hidden border border-white/15 bg-gradient-to-br from-slate-900 via-[#0d162c] to-slate-950 shadow-2xl">
       {/* Top Sri Lanka Cricket Header Band */}
-      <div className="px-5 py-3.5 bg-gradient-to-r from-[#1d4ed8] via-[#1e3a8a] to-[#0f172a] flex items-center justify-between border-b border-[#facc15]/40">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-[#facc15] font-semibold">
-            R. Premadasa International Cricket Stadium · Colombo
+      <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[#1d4ed8] via-[#1e3a8a] to-[#0f172a] flex flex-wrap items-center justify-between gap-2 border-b border-[#facc15]/40">
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#facc15] font-semibold">
+            R. Premadasa Stadium · Colombo
           </p>
-          <h3 className="font-display text-lg font-bold text-white mt-0.5">
+          <h3 className="font-display text-base sm:text-lg font-bold text-white mt-0.5 truncate">
             {booking.match.title}
           </h3>
-          <p className="text-xs text-blue-200">{booking.match.subtitle}</p>
+          <p className="text-xs text-blue-200 truncate">{booking.match.subtitle}</p>
         </div>
         <div className="text-right">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/20 border border-emerald-400/40 text-[11px] font-semibold text-emerald-300">

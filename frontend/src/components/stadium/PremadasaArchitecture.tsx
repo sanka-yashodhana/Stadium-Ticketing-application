@@ -448,6 +448,7 @@ export function PremadasaArchitecture({
             color={isNight ? '#9aa5b4' : '#aeb6c0'}
             roughness={0.42}
             metalness={0.46}
+            side={THREE.DoubleSide}
           />
         </mesh>
       ))}
@@ -494,6 +495,7 @@ export function PremadasaArchitecture({
             emissive="#ffffff"
             emissiveIntensity={isNight ? 0.45 : 0.08}
             roughness={0.45}
+            side={THREE.DoubleSide}
           />
         </mesh>
       ))}
@@ -510,6 +512,7 @@ export function PremadasaArchitecture({
             emissiveIntensity={isNight ? 0.52 : 0.02}
             roughness={0.82}
             metalness={0.06}
+            side={THREE.DoubleSide}
           />
         </mesh>
       ))}

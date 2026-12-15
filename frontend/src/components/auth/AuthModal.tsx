@@ -58,8 +58,8 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-      <div className="relative w-full max-w-md rounded-2xl hud-glass-bright p-6 shadow-2xl border border-white/15">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+      <div className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl hud-glass-bright p-5 sm:p-6 shadow-2xl border border-white/15 my-auto">
         <button
           onClick={onClose}
           className="absolute right-4 top-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition"
@@ -140,7 +140,7 @@ export function AuthModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
                     Mobile Number

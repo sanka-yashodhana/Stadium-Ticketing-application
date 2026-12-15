@@ -43,8 +43,8 @@ export function RealPhotoOverlay({
   onSelectSection,
 }: RealPhotoOverlayProps) {
   return (
-    <div className="fixed inset-0 z-[5] bg-[#060911] flex items-center justify-center overflow-hidden">
-      <div className="relative w-[min(86vw,76vh)] h-[min(86vw,76vh)] rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-white">
+    <div className="fixed inset-0 z-[5] bg-[#060911] flex items-center justify-center overflow-hidden px-3 pt-24 pb-36 sm:pt-20 sm:pb-28">
+      <div className="relative w-[min(92vw,58dvh)] h-[min(92vw,58dvh)] sm:w-[min(84vw,72dvh)] sm:h-[min(84vw,72dvh)] rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-white">
         <img
           src="/images/premadasa-official-map.jpg"
           alt="Official R. Premadasa Stadium 35,000 Capacity Gate & Stand Map"

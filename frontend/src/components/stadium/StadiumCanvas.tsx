@@ -57,13 +57,19 @@ export function StadiumCanvas({
   onDoubleClickSeat,
 }: StadiumCanvasProps) {
   const isNight = lighting === 'night';
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
 
   return (
-    <div className="fixed inset-0 w-full h-full bg-[#060911]">
+    <div className="fixed inset-0 w-full h-[100dvh] bg-[#060911] touch-none">
       <Canvas
         shadows="percentage"
         dpr={[1, 2]}
-        camera={{ position: [22, 66, 110], fov: 45, near: 0.25, far: 900 }}
+        camera={{
+          position: isMobile ? [28, 82, 134] : [22, 66, 110],
+          fov: isMobile ? 52 : 45,
+          near: 0.25,
+          far: 900,
+        }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',

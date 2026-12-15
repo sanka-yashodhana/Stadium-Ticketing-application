@@ -422,8 +422,28 @@ export function InteractiveSectionsAndSeats({
           return (
             <group key={sec.code}>
               {isCementSteps ? (
-                /* C Lower & D Lower: Authentic Poured Concrete Cement Steps (ZERO plastic seats!) */
+                /* C Lower & D Lower: Solid Concrete Backing Ramp + Physical Poured Cement Steps (Zero Transparency!) */
                 <group>
+                  {/* Solid continuous concrete structural ramp slab underneath all steps so zero gaps/transparency ever show */}
+                  <mesh
+                    geometry={bowlGeo}
+                    receiveShadow
+                    castShadow
+                    onPointerOver={handleHover}
+                    onPointerOut={handleOut}
+                    onClick={handleClick}
+                  >
+                    <meshStandardMaterial
+                      map={cementStepsTex}
+                      color={isHovered && viewMode === 'aerial' ? '#dce4b5' : '#8d959e'}
+                      emissive={isHovered && viewMode === 'aerial' ? '#eaff3b' : '#000000'}
+                      emissiveIntensity={isHovered && viewMode === 'aerial' ? 0.22 : 0}
+                      roughness={0.94}
+                      metalness={0.02}
+                      side={THREE.DoubleSide}
+                    />
+                  </mesh>
+
                   {cementStepGeos.map((stepGeo, rIdx) => (
                     <mesh
                       key={`${sec.code}-cstep-${rIdx}`}
@@ -440,20 +460,26 @@ export function InteractiveSectionsAndSeats({
                           isHovered && viewMode === 'aerial'
                             ? '#e5ecbc'
                             : rIdx % 2 === 0
-                            ? '#adb4bc'
-                            : '#9fa6ae'
+                            ? '#b4bbc2'
+                            : '#a1a8b0'
                         }
                         emissive={isHovered && viewMode === 'aerial' ? '#eaff3b' : '#000000'}
                         emissiveIntensity={isHovered && viewMode === 'aerial' ? 0.25 : 0}
-                        roughness={0.94}
+                        roughness={0.93}
                         metalness={0.02}
+                        side={THREE.DoubleSide}
                       />
                     </mesh>
                   ))}
                   {/* Galvanized Steel Crowd Crush-Barrier Rails on Concrete Terrace */}
                   {crushRailGeos.map((railGeo, railIdx) => (
                     <mesh key={`${sec.code}-rail-${railIdx}`} geometry={railGeo}>
-                      <meshStandardMaterial color="#cbd5e1" metalness={0.72} roughness={0.34} />
+                      <meshStandardMaterial
+                        color="#cbd5e1"
+                        metalness={0.72}
+                        roughness={0.34}
+                        side={THREE.DoubleSide}
+                      />
                     </mesh>
                   ))}
                 </group>
@@ -473,6 +499,7 @@ export function InteractiveSectionsAndSeats({
                     emissive={isHovered && viewMode === 'aerial' ? '#eaff3b' : '#000000'}
                     emissiveIntensity={isHovered && viewMode === 'aerial' ? 0.22 : 0}
                     roughness={0.9}
+                    side={THREE.DoubleSide}
                   />
                 </mesh>
               )}

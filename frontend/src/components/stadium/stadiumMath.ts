@@ -184,17 +184,17 @@ export function createCurvedTierGeometry(
     const pOB1 = ovalPoint(rOuter, a1, Math.max(0, yOuter - thickness));
     const pIB1 = ovalPoint(rInner, a1, Math.max(0, yInner - thickness));
 
-    // Top sloped seating / corrugated roof surface (v=0 inner -> v=1 outer)
-    pushQuad(pIT0, pOT0, pOT1, pIT1, t0, t1);
-    // Outer vertical architectural facade wall (v=0 bottom -> v=1 top)
+    // Top sloped seating / concrete step tread (+Y outward normal)
+    pushQuad(pIT0, pIT1, pOT1, pOT0, t0, t1);
+    // Outer vertical architectural facade wall (+radial outward normal)
     pushQuad(pOB0, pOT0, pOT1, pOB1, t0, t1);
-    // Underside soffit
-    pushQuad(pOB0, pIB0, pIB1, pOB1, t0, t1);
-    // Inner front lip / fascia
-    pushQuad(pIB0, pIT0, pIT1, pIB1, t0, t1);
+    // Underside soffit (-Y downward normal)
+    pushQuad(pIB0, pOB0, pOB1, pIB1, t0, t1);
+    // Inner front vertical riser / fascia (-radial inward toward pitch normal)
+    pushQuad(pIB1, pIT1, pIT0, pIB0, t0, t1);
   }
 
-  // Start & end structural side caps
+  // Start & end structural side caps (outward normals)
   const aS = angleStart;
   pushQuad(
     ovalPoint(rInner, aS, Math.max(0, yInner - thickness)),
