@@ -1,0 +1,12 @@
+{
+  "name": "r-premadasa-3d-ticket-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "R. Premadasa International Cricket Stadium 3D Sky-View Ticket Booking Platform (Next.js + Express + SQL + JWT + 3DS Payments)",
+  "scripts": {
+    "seed": "npm --prefix backend run seed",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build"
+  }
+}

@@ -1,0 +1,185 @@
+'use client';
+
+import React, { Suspense } from 'react';
+import * as THREE from 'three';
+import { Canvas } from '@react-three/fiber';
+import { Sky, Stars } from '@react-three/drei';
+import {
+  CameraViewMode,
+  LightingTheme,
+  MatchInfo,
+  SeatInfo,
+  StadiumSection,
+} from '@/types';
+import { CricketGround } from './CricketGround';
+import { PremadasaArchitecture } from './PremadasaArchitecture';
+import { ColomboEnvironment } from './ColomboEnvironment';
+import { InteractiveSectionsAndSeats } from './InteractiveSectionsAndSeats';
+import { CameraRig } from './CameraRig';
+
+interface StadiumCanvasProps {
+  match: MatchInfo | null;
+  sections: StadiumSection[];
+  lighting: LightingTheme;
+  viewMode: CameraViewMode;
+  hoveredSectionCode: string | null;
+  activeSection: StadiumSection | null;
+  focusedBay: number | null;
+  sectionSeats: SeatInfo[];
+  selectedSeatIds: number[];
+  previewSeat: SeatInfo | null;
+  hoveredSeat: SeatInfo | null;
+  resetCounter: number;
+  onHoverSection: (code: string | null) => void;
+  onSelectSection: (section: StadiumSection) => void;
+  onHoverSeat: (seat: SeatInfo | null) => void;
+  onClickSeat: (seat: SeatInfo) => void;
+  onDoubleClickSeat: (seat: SeatInfo) => void;
+}
+
+export function StadiumCanvas({
+  match,
+  sections,
+  lighting,
+  viewMode,
+  hoveredSectionCode,
+  activeSection,
+  focusedBay,
+  sectionSeats,
+  selectedSeatIds,
+  previewSeat,
+  hoveredSeat,
+  resetCounter,
+  onHoverSection,
+  onSelectSection,
+  onHoverSeat,
+  onClickSeat,
+  onDoubleClickSeat,
+}: StadiumCanvasProps) {
+  const isNight = lighting === 'night';
+
+  return (
+    <div className="fixed inset-0 w-full h-full bg-[#060911]">
+      <Canvas
+        shadows="percentage"
+        dpr={[1, 2]}
+        camera={{ position: [22, 66, 110], fov: 45, near: 0.25, far: 900 }}
+        gl={{
+          antialias: true,
+          powerPreference: 'high-performance',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: isNight ? 1.05 : 1.06,
+        }}
+      >
+        <color attach="background" args={[isNight ? '#070b15' : '#cfd7df']} />
+        <fog attach="fog" args={[isNight ? '#070b15' : '#d8cfc4', 145, 320]} />
+
+        {/* Clean Sky Atmosphere for Close-Range Stadium Showcase */}
+        {isNight ? (
+          <Stars radius={210} depth={60} count={1100} factor={2.8} saturation={0.15} fade speed={0.4} />
+        ) : (
+          <Sky
+            distance={450000}
+            sunPosition={[110, 26, -150]}
+            inclination={0.49}
+            azimuth={0.22}
+            rayleigh={1.9}
+            turbidity={6.5}
+          />
+        )}
+
+        {/* Balanced Photographic Sunlight / Night Floodlight Atmosphere */}
+        <ambientLight
+          intensity={isNight ? 0.36 : 0.62}
+          color={isNight ? '#7c93b5' : '#ffecd4'}
+        />
+        <hemisphereLight
+          args={[
+            isNight ? '#2a3c5c' : '#ffebd2',
+            isNight ? '#0d1524' : '#4a4a3c',
+            isNight ? 0.45 : 0.72,
+          ]}
+        />
+
+        {/* Primary Golden-Hour Sun / Moonlight Directional Key Light */}
+        <directionalLight
+          position={isNight ? [-70, 125, 65] : [135, 62, -145]}
+          intensity={isNight ? 0.78 : 2.3}
+          color={isNight ? '#c8daf5' : '#ffd8a4'}
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-bias={-0.0004}
+          shadow-camera-far={380}
+          shadow-camera-left={-115}
+          shadow-camera-right={115}
+          shadow-camera-top={115}
+          shadow-camera-bottom={-115}
+        />
+
+        {/* Soft Cool Sky Fill */}
+        <directionalLight
+          position={[-110, 65, 110]}
+          intensity={isNight ? 0.25 : 0.52}
+          color={isNight ? '#4f6d9a' : '#bdd7f2'}
+        />
+
+        {/* Overhead Bowl Fill Light */}
+        <pointLight
+          position={[0, 62, 0]}
+          color={isNight ? '#fff8e7' : '#fff7ed'}
+          intensity={isNight ? 240 : 40}
+          distance={185}
+          decay={1.4}
+        />
+
+        <Suspense fallback={null}>
+          {/* 1. Photorealistic Cricket Outfield, East-West Pitch, Stumps & Boundary Fence */}
+          <CricketGround
+            lighting={lighting}
+            matchTitle={match?.title || 'SRI LANKA VS INDIA'}
+          />
+
+          {/* 2. R. Premadasa Architecture: Inward-Facing Grand Stand, Scoreboard, 6 Inward Floodlights & Space-Frame Roofs */}
+          <PremadasaArchitecture
+            lighting={lighting}
+            matchTitle={match?.title || 'Sri Lanka vs India'}
+            matchSubtitle={match?.subtitle || '2nd ODI · Day-Night International'}
+            homeCode={match?.homeCode || 'SL'}
+            awayCode={match?.awayCode || 'IND'}
+          />
+
+          {/* 3. Clean Focused Close-Range Exterior Area Only (Gates 1-8, Ring Road, Practice Nets, Canal Edge, Palms) */}
+          <ColomboEnvironment lighting={lighting} />
+
+          {/* 4. Official 35,000 Capacity: Seated Stands + Real Concrete Cement Steps on C Lower & D Lower */}
+          <InteractiveSectionsAndSeats
+            sections={sections}
+            viewMode={viewMode}
+            hoveredSectionCode={hoveredSectionCode}
+            activeSection={activeSection}
+            focusedBay={focusedBay}
+            sectionSeats={sectionSeats}
+            selectedSeatIds={selectedSeatIds}
+            previewSeat={previewSeat}
+            hoveredSeat={hoveredSeat}
+            onHoverSection={onHoverSection}
+            onSelectSection={onSelectSection}
+            onHoverSeat={onHoverSeat}
+            onClickSeat={onClickSeat}
+            onDoubleClickSeat={onDoubleClickSeat}
+          />
+
+          {/* 5. Smooth Cubic-Eased Arc Camera Rig */}
+          <CameraRig
+            viewMode={viewMode}
+            activeSection={activeSection}
+            focusedBay={focusedBay}
+            previewSeat={previewSeat}
+            resetCounter={resetCounter}
+          />
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+}
