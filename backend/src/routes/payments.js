@@ -201,8 +201,8 @@ router.post('/create-intent', requireAuth, (req, res) => {
       status: 'REQUIRES_3DS',
       requires3DS: true,
       hmacPrefix: hmacSignature.slice(0, 12),
-      // Development sandbox OTP hint for immediate testing (omitted in production SMS/Bank push)
-      sandboxOtpCode: process.env.NODE_ENV !== 'production' ? otpCode : undefined,
+      // Sandbox OTP hint for testing (set DISABLE_SANDBOX_OTP=true when connecting live bank SMS)
+      sandboxOtpCode: process.env.DISABLE_SANDBOX_OTP === 'true' ? undefined : otpCode,
     });
   } catch (err) {
     console.error('Create payment intent error:', err);

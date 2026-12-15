@@ -2,7 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
-const dbPath = path.resolve(__dirname, '../../', process.env.DB_PATH || './data/premadasa.sqlite');
+const dbPath = process.env.VERCEL
+  ? '/tmp/premadasa.sqlite'
+  : path.resolve(__dirname, '../../', process.env.DB_PATH || './data/premadasa.sqlite');
 const dbDir = path.dirname(dbPath);
 
 if (!fs.existsSync(dbDir)) {

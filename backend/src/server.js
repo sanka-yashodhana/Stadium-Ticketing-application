@@ -29,7 +29,18 @@ app.use(
 // CORS for Next.js frontend with credentials (HttpOnly JWT cookies)
 app.use(
   cors({
-    origin: [FRONTEND_URL, 'http://127.0.0.1:3000'],
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        origin === FRONTEND_URL ||
+        origin === 'http://localhost:3000' ||
+        origin === 'http://127.0.0.1:3000' ||
+        origin.endsWith('.vercel.app')
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -84,13 +95,17 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Periodically purge expired temporary seat holds every 60s
-setInterval(() => {
-  try {
-    purgeExpiredHolds();
-  } catch (_) {}
-}, 60 * 1000);
+// Periodically purge expired temporary seat holds when running as a long-lived server
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    try {
+      purgeExpiredHolds();
+    } catch (_) {}
+  }, 60 * 1000);
 
-app.listen(PORT, () => {
-  console.log(`R. Premadasa Stadium API running on http://localhost:${PORT}`);
-});
+  app.listen(PORT, () => {
+    console.log(`R. Premadasa Stadium API running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

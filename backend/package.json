@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "R. Premadasa International Cricket Stadium 3D Ticketing API (Express + SQL + JWT + Secure Payments)",
   "main": "src/server.js",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
