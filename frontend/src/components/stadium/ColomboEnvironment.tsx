@@ -127,12 +127,17 @@ function createSeamlessHorizonPanorama(
     drawStrip(rightFlankX, 1, x, 1, false, t * 0.5);
   }
 
-  // 4. Smooth top-edge blend into zenith sky cap
-  const topGrad = ctx.createLinearGradient(0, 0, 0, srcH * 0.18);
-  topGrad.addColorStop(0, isNight ? 'rgba(5, 8, 16, 1)' : 'rgba(214, 154, 102, 1)');
-  topGrad.addColorStop(1, isNight ? 'rgba(5, 8, 16, 0)' : 'rgba(214, 154, 102, 0)');
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, totalW, srcH * 0.18);
+  // 4. Smooth top-edge alpha fade into the scene background color (no ceiling cap mesh that could
+  //    block a direct 90° top-down sky camera!)
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const topAlphaGrad = ctx.createLinearGradient(0, 0, 0, srcH * 0.22);
+  topAlphaGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  topAlphaGrad.addColorStop(0.35, 'rgba(0, 0, 0, 0.55)');
+  topAlphaGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = topAlphaGrad;
+  ctx.fillRect(0, 0, totalW, srcH * 0.22);
+  ctx.restore();
 
   // 5. Subtle bottom ground-horizon haze blend where orthophoto edge (Y=0) meets cylinder base
   const botGrad = ctx.createLinearGradient(0, srcH * 0.86, 0, srcH);
@@ -194,6 +199,7 @@ export function ColomboEnvironment({ lighting }: ColomboEnvironmentProps) {
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[1.8, -0.12, -9.4]}
+        renderOrder={-1}
         receiveShadow
       >
         <planeGeometry args={[586, 586]} />
@@ -211,24 +217,15 @@ export function ColomboEnvironment({ lighting }: ColomboEnvironmentProps) {
       </mesh>
 
       {/* ===================== 360° PHOTOGRAPHIC COLOMBO SKYLINE & LOTUS TOWER HORIZON ===================== */}
-      {/* Base Y = -5..+160 (center Y = 77.5, radius 300) aligns the distant Colombo CBD skyline & Lotus Tower
-          right at the true ground horizon behind Grand Stand & Khettarama Flats in both Sky & Seat views! */}
-      <mesh position={[0, 77.5, 0]} rotation={[0, 0.14, 0]}>
+      {/* Open-topped cylinder (no overhead cap mesh!) whose top edge alpha-fades seamlessly into the
+          scene sky background so rotating straight up to a direct 90° top-down sky view is never blocked. */}
+      <mesh position={[0, 77.5, 0]} rotation={[0, 0.14, 0]} renderOrder={-2}>
         <cylinderGeometry args={[300, 300, 165, 96, 1, true]} />
         <meshBasicMaterial
           map={activeHorizonTex}
           side={THREE.BackSide}
-          fog={false}
-          toneMapped={false}
-        />
-      </mesh>
-
-      {/* Upper Sky Dome Cap matching top of photographic panorama */}
-      <mesh position={[0, 159.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[304, 64]} />
-        <meshBasicMaterial
-          color={isNight ? '#050810' : '#d69a66'}
-          side={THREE.DoubleSide}
+          transparent
+          depthWrite={false}
           fog={false}
           toneMapped={false}
         />

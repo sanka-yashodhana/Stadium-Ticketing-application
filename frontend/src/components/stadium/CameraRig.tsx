@@ -150,7 +150,7 @@ export function CameraRig({
       enablePan={viewMode !== 'seat'}
       minDistance={viewMode === 'seat' ? 0.25 : viewMode === 'section' ? 3.5 : 48}
       maxDistance={viewMode === 'seat' ? 0.65 : viewMode === 'section' ? 52 : 215}
-      minPolarAngle={viewMode === 'seat' ? 0.45 : 0.16}
+      minPolarAngle={viewMode === 'seat' ? 0.45 : 0.02}
       maxPolarAngle={viewMode === 'seat' ? Math.PI * 0.66 : Math.PI * 0.46}
     />
   );
