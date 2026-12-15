@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { OVAL_SCALE_X, OVAL_SCALE_Z, ovalPoint } from './stadiumMath';
 import { LightingTheme } from '@/types';
@@ -59,6 +60,11 @@ export function CricketGround({ lighting, matchTitle }: CricketGroundProps) {
     tex.anisotropy = 8;
     return tex;
   }, [matchTitle]);
+
+  // Smooth live animated scrolling LED boundary boards (like live international matches!)
+  useFrame((_, delta) => {
+    ledTexture.offset.x = (ledTexture.offset.x + delta * 0.04) % 1;
+  });
 
   // Curved LED perimeter ring + Green Wire-Mesh Boundary Fence (matching Image 2 & Image 4!)
   const { ledRingGeo, fenceRingGeo } = useMemo(() => {

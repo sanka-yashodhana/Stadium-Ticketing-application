@@ -77,20 +77,20 @@ export function StadiumCanvas({
           toneMappingExposure: isNight ? 1.05 : 1.06,
         }}
       >
-        <color attach="background" args={[isNight ? '#070b15' : '#cfd7df']} />
-        <fog attach="fog" args={[isNight ? '#070b15' : '#d8cfc4', 145, 320]} />
+        <color attach="background" args={[isNight ? '#060a14' : '#d8b796']} />
+        <fog attach="fog" args={[isNight ? '#060a14' : '#deb892', 195, 420]} />
 
-        {/* Clean Sky Atmosphere for Close-Range Stadium Showcase */}
+        {/* Golden Sunset Sky (matching Image 2!) vs Deep Colombo Night Match Sky (Image 3!) */}
         {isNight ? (
-          <Stars radius={210} depth={60} count={1100} factor={2.8} saturation={0.15} fade speed={0.4} />
+          <Stars radius={260} depth={70} count={1200} factor={2.8} saturation={0.15} fade speed={0.4} />
         ) : (
           <Sky
             distance={450000}
-            sunPosition={[110, 26, -150]}
+            sunPosition={[-35, 14, -220]}
             inclination={0.49}
-            azimuth={0.22}
-            rayleigh={1.9}
-            turbidity={6.5}
+            azimuth={0.25}
+            rayleigh={2.8}
+            turbidity={8.8}
           />
         )}
 

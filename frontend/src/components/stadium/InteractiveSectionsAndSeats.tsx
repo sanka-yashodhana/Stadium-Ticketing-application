@@ -31,51 +31,128 @@ interface InteractiveSectionsAndSeatsProps {
   onDoubleClickSeat: (seat: SeatInfo) => void;
 }
 
+function appendBox(
+  positions: number[],
+  normals: number[],
+  cx: number,
+  cy: number,
+  cz: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  rotX = 0
+) {
+  const x0 = -sx / 2;
+  const x1 = sx / 2;
+  const y0 = -sy / 2;
+  const y1 = sy / 2;
+  const z0 = -sz / 2;
+  const z1 = sz / 2;
+
+  const cos = Math.cos(rotX);
+  const sin = Math.sin(rotX);
+
+  const tx = (v: number[]): [number, number, number] => {
+    const ry = v[1] * cos - v[2] * sin;
+    const rz = v[1] * sin + v[2] * cos;
+    return [v[0] + cx, ry + cy, rz + cz];
+  };
+  const tn = (n: number[]): [number, number, number] => [
+    n[0],
+    n[1] * cos - n[2] * sin,
+    n[1] * sin + n[2] * cos,
+  ];
+
+  const faces: Array<{ n: [number, number, number]; v: number[][] }> = [
+    { n: [0, 1, 0], v: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]] },
+    { n: [0, -1, 0], v: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]] },
+    { n: [0, 0, 1], v: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]] },
+    { n: [0, 0, -1], v: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]] },
+    { n: [1, 0, 0], v: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]] },
+    { n: [-1, 0, 0], v: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]] },
+  ];
+
+  for (const f of faces) {
+    const a = tx(f.v[0]);
+    const b = tx(f.v[1]);
+    const c = tx(f.v[2]);
+    const d = tx(f.v[3]);
+    const rn = tn(f.n);
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let k = 0; k < 6; k++) normals.push(...rn);
+  }
+}
+
 /**
- * Compact contoured L-shaped 3D stadium bucket seat geometry (24 triangles)
- * for seated stands (Grand Stand, Block A, Corporate Boxes, North A/C, South, Block B, C Upper, D Upper).
+ * Compact 3D stadium bucket seat geometry for 35,000-seat wide-bowl GPU instancing.
  */
 function createContouredBucketSeatGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
-
-  const addBox = (
-    cx: number,
-    cy: number,
-    cz: number,
-    sx: number,
-    sy: number,
-    sz: number
-  ) => {
-    const x0 = cx - sx / 2;
-    const x1 = cx + sx / 2;
-    const y0 = cy - sy / 2;
-    const y1 = cy + sy / 2;
-    const z0 = cz - sz / 2;
-    const z1 = cz + sz / 2;
-
-    const faces: Array<{ n: [number, number, number]; v: number[][] }> = [
-      { n: [0, 1, 0], v: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]] },
-      { n: [0, -1, 0], v: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]] },
-      { n: [0, 0, 1], v: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]] },
-      { n: [0, 0, -1], v: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]] },
-      { n: [1, 0, 0], v: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]] },
-      { n: [-1, 0, 0], v: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]] },
-    ];
-
-    for (const f of faces) {
-      const [a, b, c, d] = f.v;
-      positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-      for (let k = 0; k < 6; k++) normals.push(...f.n);
-    }
-  };
-
-  addBox(0, 0.14, 0.04, 0.23, 0.06, 0.24);
-  addBox(0, 0.30, -0.07, 0.23, 0.28, 0.05);
+  appendBox(positions, normals, 0, 0.14, 0.04, 0.23, 0.06, 0.24, 0.04);
+  appendBox(positions, normals, 0, 0.30, -0.07, 0.23, 0.28, 0.05, -0.14);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  return geo;
+}
+
+/**
+ * High-Detail Sculpted Ergonomic Stadium Chair Shell (for close-up First-Person Seat View!).
+ * Includes waterfall front lip, contoured seat cushion, concave 3-part ergonomic backrest & top shoulder crest.
+ */
+function createHeroBucketShellGeometry(): THREE.BufferGeometry {
+  const p: number[] = [];
+  const n: number[] = [];
+
+  // Contoured main seat pan
+  appendBox(p, n, 0, 0.17, 0.04, 0.25, 0.052, 0.23, 0.06);
+  // Rolled ergonomic waterfall front lip
+  appendBox(p, n, 0, 0.148, 0.155, 0.245, 0.042, 0.045, 0.48);
+  // Side seat bolsters
+  appendBox(p, n, -0.118, 0.19, 0.04, 0.025, 0.036, 0.22, 0.06);
+  appendBox(p, n, 0.118, 0.19, 0.04, 0.025, 0.036, 0.22, 0.06);
+
+  // Sculpted lower lumbar backrest
+  appendBox(p, n, 0, 0.28, -0.072, 0.25, 0.16, 0.042, -0.12);
+  // Angled upper shoulder backrest with contoured wings
+  appendBox(p, n, 0, 0.40, -0.095, 0.245, 0.14, 0.038, -0.22);
+  appendBox(p, n, -0.116, 0.34, -0.072, 0.03, 0.24, 0.05, -0.16);
+  appendBox(p, n, 0.116, 0.34, -0.072, 0.03, 0.24, 0.05, -0.16);
+  // Rounded top backrest crest
+  appendBox(p, n, 0, 0.47, -0.11, 0.22, 0.028, 0.04, -0.22);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  return geo;
+}
+
+/**
+ * High-Detail Dark Steel Pedestal Legs, Concrete Floor Mounts & Armrests (for Seat View!).
+ */
+function createHeroSeatFrameGeometry(): THREE.BufferGeometry {
+  const p: number[] = [];
+  const n: number[] = [];
+
+  // Twin dark powder-coated cast-steel legs bolted down onto concrete terrace
+  appendBox(p, n, -0.105, 0.075, -0.02, 0.028, 0.17, 0.055, 0);
+  appendBox(p, n, 0.105, 0.075, -0.02, 0.028, 0.17, 0.055, 0);
+  // Concrete riser anchor plates
+  appendBox(p, n, -0.105, 0.005, -0.02, 0.055, 0.018, 0.09, 0);
+  appendBox(p, n, 0.105, 0.005, -0.02, 0.055, 0.018, 0.09, 0);
+  // Horizontal under-seat crossbeam
+  appendBox(p, n, 0, 0.135, -0.01, 0.23, 0.026, 0.035, 0);
+  // Sculpted side armrests & bracket posts
+  appendBox(p, n, -0.135, 0.265, 0.03, 0.026, 0.024, 0.21, 0);
+  appendBox(p, n, 0.135, 0.265, 0.03, 0.026, 0.024, 0.21, 0);
+  appendBox(p, n, -0.135, 0.205, 0.08, 0.022, 0.11, 0.028, 0);
+  appendBox(p, n, 0.135, 0.205, 0.08, 0.022, 0.11, 0.028, 0);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
   return geo;
 }
 
@@ -100,6 +177,22 @@ const SOLD_CEMENT_COLOR = new THREE.Color('#78808a');
 const SELECTED_COLOR = new THREE.Color('#eaff3b');
 const HOVER_SEAT_COLOR = new THREE.Color('#fef08a');
 
+function getAuthenticSeatColor(
+  secCode: string,
+  secTier: string,
+  bayNumber: number,
+  rowIndex: number,
+  out: THREE.Color
+) {
+  if (secCode === 'CORP-BOX') {
+    out.copy(rowIndex === 0 ? GOLD_SEAT : VIP_TEAL);
+  } else {
+    const isGoldBlock = (bayNumber + (secTier === 'UPPER' ? 1 : 0)) % 2 === 0;
+    out.copy(isGoldBlock ? GOLD_SEAT : BLUE_SEAT);
+  }
+  out.offsetHSL(0, 0, ((rowIndex % 3) - 1) * 0.02);
+}
+
 export function InteractiveSectionsAndSeats({
   sections,
   viewMode,
@@ -119,10 +212,14 @@ export function InteractiveSectionsAndSeats({
   const concreteDeckTex = useMemo(() => createConcreteDeckTexture(), []);
   const cementStepsTex = useMemo(() => createCementStepsTexture(), []);
   const seatGeo = useMemo(() => createContouredBucketSeatGeometry(), []);
+  const heroShellGeo = useMemo(() => createHeroBucketShellGeometry(), []);
+  const heroFrameGeo = useMemo(() => createHeroSeatFrameGeometry(), []);
   const cementSpotGeo = useMemo(() => createCementStepSpotGeometry(), []);
 
   const allSeatsMeshRef = useRef<THREE.InstancedMesh>(null);
   const activeSeatsMeshRef = useRef<THREE.InstancedMesh>(null);
+  const heroShellRef = useRef<THREE.InstancedMesh>(null);
+  const heroFrameRef = useRef<THREE.InstancedMesh>(null);
 
   // 1. Concrete bowls + Real 3D Physical Poured Concrete Cement Steps for C-LOWER & D-LOWER!
   const sectionBowls = useMemo(() => {
@@ -141,7 +238,6 @@ export function InteractiveSectionsAndSeats({
         28
       );
 
-      // Build crisp individual 3D poured-cement horizontal steps & vertical risers for C Lower & D Lower!
       const cementStepGeos: THREE.BufferGeometry[] = [];
       const crushRailGeos: THREE.BufferGeometry[] = [];
       if (isCementSteps) {
@@ -168,7 +264,6 @@ export function InteractiveSectionsAndSeats({
           );
         }
 
-        // Authentic galvanized steel crowd-barrier crush rails along front, middle & upper cement walkways
         [0, Math.floor(g.rowsCount * 0.45), Math.floor(g.rowsCount * 0.85)].forEach((rowIdx) => {
           const rBar = g.radiusInner + rowIdx * stepDepth + 0.08;
           const yBar = g.elevationBase + (rowIdx + 1) * stepRise + 0.72;
@@ -213,7 +308,6 @@ export function InteractiveSectionsAndSeats({
     for (const sec of seatedSections) {
       const g = sec.geometry;
       const bays = sec.baysCount || 6;
-      const isCorp = sec.code === 'CORP-BOX';
       const start = idx;
 
       for (let r = 0; r < g.rowsCount; r++) {
@@ -224,13 +318,7 @@ export function InteractiveSectionsAndSeats({
           dummy.updateMatrix();
           dummy.matrix.toArray(matrices, idx * 16);
 
-          if (isCorp) {
-            tmpColor.copy(r === 0 ? GOLD_SEAT : VIP_TEAL);
-          } else {
-            const isGoldBlock = (bayNumber + (sec.tier === 'UPPER' ? 1 : 0)) % 2 === 0;
-            tmpColor.copy(isGoldBlock ? GOLD_SEAT : BLUE_SEAT);
-          }
-          tmpColor.offsetHSL(0, 0, ((r % 3) - 1) * 0.02);
+          getAuthenticSeatColor(sec.code, sec.tier, bayNumber, r, tmpColor);
 
           baseColors[idx * 3] = tmpColor.r;
           baseColors[idx * 3 + 1] = tmpColor.g;
@@ -310,7 +398,7 @@ export function InteractiveSectionsAndSeats({
     }
   }, [sections, stadiumSeatsData, viewMode, hoveredSectionCode, activeSection]);
 
-  // 3. Dedicated Interactive InstancedMesh for Active Section (Bucket seats for seated stands, flat step pads for C/D Lower cement steps!)
+  // 3. Dedicated Interactive InstancedMesh + High-Detail Sculpted Hero Chairs for First-Person Seat View!
   const activeIsCementSteps = activeSection ? CEMENT_STEP_SECTIONS.has(activeSection.code) : false;
 
   const activeSeatPositions = useMemo(() => {
@@ -321,54 +409,85 @@ export function InteractiveSectionsAndSeats({
     const stepRise = (g.elevationTop - g.elevationBase) / g.rowsCount;
 
     return sectionSeats.map((seat) => {
-      const { position, angle } = getSeatWorldPosition(
+      const { position, angle, bayNumber } = getSeatWorldPosition(
         g,
         seat.rowIndex,
         seat.seatNumber,
         bays
       );
       if (isCement) {
-        // Sit flush on top of the physical concrete cement step tread
         position.y = g.elevationBase + (seat.rowIndex + 1) * stepRise + 0.01;
       }
-      return { seat, position, rotY: -angle - Math.PI / 2 };
+      return { seat, position, rotY: -angle - Math.PI / 2, bayNumber };
     });
   }, [activeSection, sectionSeats]);
+
+  // Identify ~180 closest neighboring seats around previewSeat in Seat View to upgrade to high-detail sculpted chairs!
+  const heroNeighborSeats = useMemo(() => {
+    if (viewMode !== 'seat' || !activeSection || !previewSeat || activeIsCementSteps) {
+      return [];
+    }
+    return activeSeatPositions.filter(({ seat }) => {
+      if (seat.id === previewSeat.id) return false;
+      return (
+        Math.abs(seat.rowIndex - previewSeat.rowIndex) <= 5 &&
+        Math.abs(seat.seatNumber - previewSeat.seatNumber) <= 18
+      );
+    });
+  }, [viewMode, activeSection, previewSeat, activeIsCementSteps, activeSeatPositions]);
+
+  const heroIdSet = useMemo(
+    () => new Set(heroNeighborSeats.map((h) => h.seat.id)),
+    [heroNeighborSeats]
+  );
 
   const selectedSet = useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
 
   useLayoutEffect(() => {
     const mesh = activeSeatsMeshRef.current;
-    if (!mesh || activeSeatPositions.length === 0) return;
+    if (!mesh || activeSeatPositions.length === 0 || !activeSection) return;
 
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
 
-    activeSeatPositions.forEach(({ seat, position, rotY }, idx) => {
+    activeSeatPositions.forEach(({ seat, position, rotY, bayNumber }, idx) => {
       const isSittingHere = viewMode === 'seat' && previewSeat?.id === seat.id;
-      if (isSittingHere) {
+      const isUpgradedHero = viewMode === 'seat' && heroIdSet.has(seat.id);
+
+      if (isSittingHere || isUpgradedHero) {
         dummy.scale.set(0, 0, 0);
       } else {
         dummy.position.copy(position);
         dummy.rotation.set(0, rotY, 0);
         const pop =
-          selectedSet.has(seat.id) || hoveredSeat?.id === seat.id ? 1.18 : 1.04;
+          viewMode === 'section' && (selectedSet.has(seat.id) || hoveredSeat?.id === seat.id)
+            ? 1.18
+            : 1.04;
         dummy.scale.set(pop, pop, pop);
       }
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
 
-      const isSold = seat.status === 'SOLD' || seat.status === 'HELD';
-      const inFocusedBay = !focusedBay || seat.bayNumber === focusedBay;
-
-      if (isSold) {
-        col.copy(activeIsCementSteps ? SOLD_CEMENT_COLOR : SOLD_COLOR);
-      } else if (selectedSet.has(seat.id)) {
-        col.copy(SELECTED_COLOR);
-      } else if (hoveredSeat?.id === seat.id || previewSeat?.id === seat.id) {
-        col.copy(HOVER_SEAT_COLOR);
+      // In First-Person Seat View, switch to authentic R. Premadasa Royal-Blue & Golden-Yellow stadium colors!
+      if (viewMode === 'seat' && !activeIsCementSteps) {
+        if (selectedSet.has(seat.id)) {
+          col.copy(SELECTED_COLOR);
+        } else {
+          getAuthenticSeatColor(activeSection.code, activeSection.tier, bayNumber, seat.rowIndex, col);
+        }
       } else {
-        col.copy(inFocusedBay ? AVAIL_COLOR : AVAIL_DIM_COLOR);
+        const isSold = seat.status === 'SOLD' || seat.status === 'HELD';
+        const inFocusedBay = !focusedBay || seat.bayNumber === focusedBay;
+
+        if (isSold) {
+          col.copy(activeIsCementSteps ? SOLD_CEMENT_COLOR : SOLD_COLOR);
+        } else if (selectedSet.has(seat.id)) {
+          col.copy(SELECTED_COLOR);
+        } else if (hoveredSeat?.id === seat.id || previewSeat?.id === seat.id) {
+          col.copy(HOVER_SEAT_COLOR);
+        } else {
+          col.copy(inFocusedBay ? AVAIL_COLOR : AVAIL_DIM_COLOR);
+        }
       }
       mesh.setColorAt(idx, col);
     });
@@ -380,13 +499,48 @@ export function InteractiveSectionsAndSeats({
     }
   }, [
     activeSeatPositions,
+    activeSection,
     activeIsCementSteps,
     selectedSet,
     hoveredSeat,
     previewSeat,
     viewMode,
     focusedBay,
+    heroIdSet,
   ]);
+
+  // Populate High-Detail Sculpted Neighboring Stadium Chairs in First-Person Seat View
+  useLayoutEffect(() => {
+    const shellMesh = heroShellRef.current;
+    const frameMesh = heroFrameRef.current;
+    if (!shellMesh || !frameMesh || !activeSection || heroNeighborSeats.length === 0) return;
+
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+
+    heroNeighborSeats.forEach(({ seat, position, rotY, bayNumber }, idx) => {
+      dummy.position.copy(position);
+      dummy.rotation.set(0, rotY, 0);
+      dummy.scale.set(1.06, 1.06, 1.06);
+      dummy.updateMatrix();
+      shellMesh.setMatrixAt(idx, dummy.matrix);
+      frameMesh.setMatrixAt(idx, dummy.matrix);
+
+      if (selectedSet.has(seat.id)) {
+        col.copy(SELECTED_COLOR);
+      } else {
+        getAuthenticSeatColor(activeSection.code, activeSection.tier, bayNumber, seat.rowIndex, col);
+      }
+      shellMesh.setColorAt(idx, col);
+    });
+
+    shellMesh.instanceMatrix.needsUpdate = true;
+    frameMesh.instanceMatrix.needsUpdate = true;
+    if (shellMesh.instanceColor) shellMesh.instanceColor.needsUpdate = true;
+    if (shellMesh.material && !Array.isArray(shellMesh.material)) {
+      shellMesh.material.needsUpdate = true;
+    }
+  }, [heroNeighborSeats, activeSection, selectedSet]);
 
   const hoveredSeatPos = useMemo(() => {
     if (!hoveredSeat || !activeSection) return null;
@@ -422,9 +576,8 @@ export function InteractiveSectionsAndSeats({
           return (
             <group key={sec.code}>
               {isCementSteps ? (
-                /* C Lower & D Lower: Solid Concrete Backing Ramp + Physical Poured Cement Steps (Zero Transparency!) */
+                /* C Lower & D Lower: Solid Concrete Backing Ramp + Physical Poured Cement Steps */
                 <group>
-                  {/* Solid continuous concrete structural ramp slab underneath all steps so zero gaps/transparency ever show */}
                   <mesh
                     geometry={bowlGeo}
                     receiveShadow
@@ -471,7 +624,6 @@ export function InteractiveSectionsAndSeats({
                       />
                     </mesh>
                   ))}
-                  {/* Galvanized Steel Crowd Crush-Barrier Rails on Concrete Terrace */}
                   {crushRailGeos.map((railGeo, railIdx) => (
                     <mesh key={`${sec.code}-rail-${railIdx}`} geometry={railGeo}>
                       <meshStandardMaterial
@@ -484,7 +636,6 @@ export function InteractiveSectionsAndSeats({
                   ))}
                 </group>
               ) : (
-                /* Standard Seated Stands: Stepped Concrete Terrace Base */
                 <mesh
                   geometry={bowlGeo}
                   receiveShadow
@@ -504,7 +655,6 @@ export function InteractiveSectionsAndSeats({
                 </mesh>
               )}
 
-              {/* Floating Aerial Callout Pin */}
               {viewMode === 'aerial' && isHovered && (
                 <Html
                   position={[badgePos.x, badgePos.y, badgePos.z]}
@@ -533,7 +683,7 @@ export function InteractiveSectionsAndSeats({
         }
       )}
 
-      {/* ===================== INSTANCED 3D BUCKET SEATS FOR ALL SEATED STANDS (EXCLUDING C/D LOWER CEMENT STEPS) ===================== */}
+      {/* ===================== INSTANCED 3D BUCKET SEATS FOR ALL SEATED STANDS ===================== */}
       {stadiumSeatsData && (
         <instancedMesh
           ref={allSeatsMeshRef}
@@ -541,11 +691,11 @@ export function InteractiveSectionsAndSeats({
           frustumCulled={false}
           raycast={() => null}
         >
-          <meshStandardMaterial color="#ffffff" roughness={0.52} metalness={0.05} />
+          <meshStandardMaterial color="#ffffff" roughness={0.46} metalness={0.07} />
         </instancedMesh>
       )}
 
-      {/* ===================== INTERACTIVE ACTIVE SECTION (CHAIRS FOR SEATED STANDS / FLAT STEP PADS FOR C/D LOWER) ===================== */}
+      {/* ===================== INTERACTIVE ACTIVE SECTION ===================== */}
       {activeSection &&
         (viewMode === 'section' || viewMode === 'seat') &&
         activeSeatPositions.length > 0 && (
@@ -598,11 +748,37 @@ export function InteractiveSectionsAndSeats({
           >
             <meshStandardMaterial
               color="#ffffff"
-              roughness={activeIsCementSteps ? 0.78 : 0.48}
-              metalness={activeIsCementSteps ? 0.04 : 0.06}
+              roughness={activeIsCementSteps ? 0.78 : 0.42}
+              metalness={activeIsCementSteps ? 0.04 : 0.08}
             />
           </instancedMesh>
         )}
+
+      {/* ===================== HIGH-DETAIL SCULPTED NEIGHBORING BUCKET CHAIRS IN FIRST-PERSON SEAT VIEW ===================== */}
+      {viewMode === 'seat' && heroNeighborSeats.length > 0 && (
+        <group>
+          {/* Glossy Molded Polypropylene Ergonomic Seat Shells */}
+          <instancedMesh
+            key={`hero-shell-${heroNeighborSeats.length}`}
+            ref={heroShellRef}
+            args={[heroShellGeo, undefined, heroNeighborSeats.length]}
+            frustumCulled={false}
+            raycast={() => null}
+          >
+            <meshStandardMaterial color="#ffffff" roughness={0.28} metalness={0.14} />
+          </instancedMesh>
+          {/* Dark Powder-Coated Cast-Steel Legs, Anchor Plates & Armrests */}
+          <instancedMesh
+            key={`hero-frame-${heroNeighborSeats.length}`}
+            ref={heroFrameRef}
+            args={[heroFrameGeo, undefined, heroNeighborSeats.length]}
+            frustumCulled={false}
+            raycast={() => null}
+          >
+            <meshStandardMaterial color="#1f2937" roughness={0.42} metalness={0.68} />
+          </instancedMesh>
+        </group>
+      )}
 
       {/* Floating Individual Seat / Cement Step Tooltip */}
       {viewMode === 'section' && hoveredSeat && hoveredSeatPos && (

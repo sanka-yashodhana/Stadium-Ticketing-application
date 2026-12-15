@@ -16,12 +16,11 @@ interface CameraRigProps {
   resetCounter: number;
 }
 
-// Focused sky-aerial viewpoint showing the entire 35,000-seat R. Premadasa Stadium cleanly
-const AERIAL_CAMERA_POS = new THREE.Vector3(22, 66, 110);
+const AERIAL_CAMERA_POS = new THREE.Vector3(24, 68, 114);
 const AERIAL_TARGET = new THREE.Vector3(0, 4, -4);
 
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function easeInOutQuart(t: number): number {
+  return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
 
 export function CameraRig({
@@ -38,22 +37,31 @@ export function CameraRig({
   const startTarget = useRef(AERIAL_TARGET.clone());
   const desiredPos = useRef(AERIAL_CAMERA_POS.clone());
   const desiredTarget = useRef(AERIAL_TARGET.clone());
+  const startFov = useRef(45);
+  const desiredFov = useRef(45);
   const progress = useRef(1);
-  const duration = useRef(0.95);
+  const duration = useRef(1.0);
   const arcLift = useRef(0);
   const isTransitioning = useRef(false);
 
   useEffect(() => {
     const controls = controlsRef.current;
+    const persp = camera as THREE.PerspectiveCamera;
+    const mobileBaseFov = typeof window !== 'undefined' && window.innerWidth < 640 ? 52 : 45;
+
     startPos.current.copy(camera.position);
     if (controls) {
       startTarget.current.copy(controls.target);
+    }
+    if (persp.isPerspectiveCamera) {
+      startFov.current = persp.fov;
     }
 
     if (viewMode === 'aerial') {
       desiredPos.current.copy(AERIAL_CAMERA_POS);
       desiredTarget.current.copy(AERIAL_TARGET);
-      duration.current = 0.95;
+      desiredFov.current = mobileBaseFov;
+      duration.current = 1.0;
       arcLift.current = 12;
     } else if (viewMode === 'section' && activeSection) {
       const { position, target } = getSectionCameraPose(
@@ -63,7 +71,7 @@ export function CameraRig({
       );
       desiredPos.current.copy(position);
       desiredTarget.current.copy(target);
-      // Smoothly lift midpoint over stadium bowl when flying from outside/far side so camera never clips roofs!
+      desiredFov.current = mobileBaseFov;
       const travelDist = startPos.current.distanceTo(position);
       duration.current = travelDist > 45 ? 1.05 : 0.72;
       arcLift.current = travelDist > 45 ? 10 : 1.5;
@@ -78,8 +86,11 @@ export function CameraRig({
       const fpTarget = position.clone().addScaledVector(lookDir, 0.45);
       desiredPos.current.copy(position);
       desiredTarget.current.copy(fpTarget);
-      duration.current = 0.85;
-      arcLift.current = 0;
+      // Natural wide human peripheral vision FOV when sitting inside the stadium seat!
+      desiredFov.current = typeof window !== 'undefined' && window.innerWidth < 640 ? 64 : 58;
+      duration.current = 1.15;
+      // Gentle swoop down into the seat from slightly above eye-level (cinema landing!)
+      arcLift.current = 2.4;
     }
 
     progress.current = 0;
@@ -88,23 +99,32 @@ export function CameraRig({
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
+    const persp = camera as THREE.PerspectiveCamera;
     if (!controls) return;
 
     if (isTransitioning.current) {
       progress.current = Math.min(1, progress.current + Math.min(delta, 0.05) / duration.current);
-      const t = easeInOutCubic(progress.current);
+      const t = easeInOutQuart(progress.current);
 
       camera.position.lerpVectors(startPos.current, desiredPos.current, t);
-      // Smooth parabolic arc lift at midpoint so transitions across stands (like Grand Stand) never clip roofs
       if (arcLift.current > 0) {
         camera.position.y += Math.sin(t * Math.PI) * arcLift.current;
       }
 
       controls.target.lerpVectors(startTarget.current, desiredTarget.current, t);
 
+      if (persp.isPerspectiveCamera) {
+        persp.fov = THREE.MathUtils.lerp(startFov.current, desiredFov.current, t);
+        persp.updateProjectionMatrix();
+      }
+
       if (progress.current >= 1) {
         camera.position.copy(desiredPos.current);
         controls.target.copy(desiredTarget.current);
+        if (persp.isPerspectiveCamera) {
+          persp.fov = desiredFov.current;
+          persp.updateProjectionMatrix();
+        }
         isTransitioning.current = false;
       }
     }
@@ -121,15 +141,15 @@ export function CameraRig({
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.07}
+      dampingFactor={viewMode === 'seat' ? 0.055 : 0.07}
       onStart={handleControlStart}
-      rotateSpeed={viewMode === 'seat' ? -0.45 : 0.65}
+      rotateSpeed={viewMode === 'seat' ? -0.42 : 0.65}
       enableZoom={viewMode !== 'seat'}
       enablePan={viewMode !== 'seat'}
       minDistance={viewMode === 'seat' ? 0.25 : viewMode === 'section' ? 3.5 : 48}
-      maxDistance={viewMode === 'seat' ? 0.65 : viewMode === 'section' ? 52 : 195}
-      minPolarAngle={viewMode === 'seat' ? 0.55 : 0.18}
-      maxPolarAngle={viewMode === 'seat' ? Math.PI * 0.62 : Math.PI * 0.46}
+      maxDistance={viewMode === 'seat' ? 0.65 : viewMode === 'section' ? 52 : 215}
+      minPolarAngle={viewMode === 'seat' ? 0.45 : 0.16}
+      maxPolarAngle={viewMode === 'seat' ? Math.PI * 0.66 : Math.PI * 0.46}
     />
   );
 }
