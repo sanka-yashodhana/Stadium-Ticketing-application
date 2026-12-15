@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Html } from '@react-three/drei';
 import { CameraViewMode, SeatInfo, StadiumSection } from '@/types';
@@ -94,9 +94,9 @@ const VIP_TEAL = new THREE.Color('#0d9488');
 const HOVER_STAND_TINT = new THREE.Color('#eaff3b');
 
 const AVAIL_COLOR = new THREE.Color('#2dd4bf');
-const AVAIL_DIM_COLOR = new THREE.Color('#0f766e');
-const SOLD_COLOR = new THREE.Color('#1e2430');
-const SOLD_CEMENT_COLOR = new THREE.Color('#6b7280');
+const AVAIL_DIM_COLOR = new THREE.Color('#14b8a6');
+const SOLD_COLOR = new THREE.Color('#475569');
+const SOLD_CEMENT_COLOR = new THREE.Color('#78808a');
 const SELECTED_COLOR = new THREE.Color('#eaff3b');
 const HOVER_SEAT_COLOR = new THREE.Color('#fef08a');
 
@@ -245,7 +245,7 @@ export function InteractiveSectionsAndSeats({
     return { totalCount, matrices, baseColors, sectionRanges };
   }, [sections]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = allSeatsMeshRef.current;
     if (!mesh || !stadiumSeatsData) return;
 
@@ -263,9 +263,12 @@ export function InteractiveSectionsAndSeats({
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (mesh.material && !Array.isArray(mesh.material)) {
+      mesh.material.needsUpdate = true;
+    }
   }, [stadiumSeatsData]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = allSeatsMeshRef.current;
     if (!mesh || !stadiumSeatsData) return;
 
@@ -302,6 +305,9 @@ export function InteractiveSectionsAndSeats({
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (mesh.material && !Array.isArray(mesh.material)) {
+      mesh.material.needsUpdate = true;
+    }
   }, [sections, stadiumSeatsData, viewMode, hoveredSectionCode, activeSection]);
 
   // 3. Dedicated Interactive InstancedMesh for Active Section (Bucket seats for seated stands, flat step pads for C/D Lower cement steps!)
@@ -331,7 +337,7 @@ export function InteractiveSectionsAndSeats({
 
   const selectedSet = useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = activeSeatsMeshRef.current;
     if (!mesh || activeSeatPositions.length === 0) return;
 
@@ -369,7 +375,9 @@ export function InteractiveSectionsAndSeats({
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
+    if (mesh.material && !Array.isArray(mesh.material)) {
+      mesh.material.needsUpdate = true;
+    }
   }, [
     activeSeatPositions,
     activeIsCementSteps,
@@ -503,10 +511,10 @@ export function InteractiveSectionsAndSeats({
         <instancedMesh
           ref={allSeatsMeshRef}
           args={[seatGeo, undefined, stadiumSeatsData.totalCount]}
+          frustumCulled={false}
           raycast={() => null}
-          receiveShadow
         >
-          <meshStandardMaterial roughness={0.42} metalness={0.08} />
+          <meshStandardMaterial color="#ffffff" roughness={0.52} metalness={0.05} />
         </instancedMesh>
       )}
 
@@ -522,6 +530,7 @@ export function InteractiveSectionsAndSeats({
               undefined,
               activeSeatPositions.length,
             ]}
+            frustumCulled={false}
             onPointerMove={(e) => {
               if (viewMode !== 'section') return;
               e.stopPropagation();
@@ -561,8 +570,9 @@ export function InteractiveSectionsAndSeats({
             }}
           >
             <meshStandardMaterial
-              roughness={activeIsCementSteps ? 0.8 : 0.35}
-              metalness={activeIsCementSteps ? 0.04 : 0.12}
+              color="#ffffff"
+              roughness={activeIsCementSteps ? 0.78 : 0.48}
+              metalness={activeIsCementSteps ? 0.04 : 0.06}
             />
           </instancedMesh>
         )}

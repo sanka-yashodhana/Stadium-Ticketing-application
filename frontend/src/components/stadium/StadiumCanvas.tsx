@@ -88,16 +88,16 @@ export function StadiumCanvas({
           />
         )}
 
-        {/* Balanced Photographic Sunlight / Night Floodlight Atmosphere */}
+        {/* Balanced Photographic Sunlight / Night Floodlight Atmosphere (with clean under-roof seat bounce light) */}
         <ambientLight
-          intensity={isNight ? 0.36 : 0.62}
-          color={isNight ? '#7c93b5' : '#ffecd4'}
+          intensity={isNight ? 0.58 : 0.82}
+          color={isNight ? '#a3b8d6' : '#fff1df'}
         />
         <hemisphereLight
           args={[
-            isNight ? '#2a3c5c' : '#ffebd2',
-            isNight ? '#0d1524' : '#4a4a3c',
-            isNight ? 0.45 : 0.72,
+            isNight ? '#425b85' : '#ffefd9',
+            isNight ? '#243248' : '#7a7568',
+            isNight ? 0.65 : 0.86,
           ]}
         />
 
